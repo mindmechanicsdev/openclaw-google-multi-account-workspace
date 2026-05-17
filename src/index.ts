@@ -41,9 +41,12 @@ export default definePluginEntry({
       { key: "sheets" as const, build: buildSheetsTools },
     ];
 
+    const hasAnyEnabledAccountForService = (
+      key: "gmail" | "calendar" | "drive" | "contacts" | "tasks" | "sheets",
+    ) => Object.values(config.accounts).some((account) => account.services[key].enabled);
+
     for (const { key, build } of serviceBuilders) {
-      const serviceConfig = config.services[key];
-      if (serviceConfig?.enabled) {
+      if (hasAnyEnabledAccountForService(key)) {
         for (const tool of build(config)) {
           api.registerTool(tool, { optional: true });
         }

@@ -1,13 +1,13 @@
 {
-  "name": "@tensorfold/openclaw-google-workspace",
-  "version": "0.2.1",
-  "description": "All-in-one Google Workspace plugin for OpenClaw with shared OAuth. Supports Gmail, Calendar, Drive, Contacts, Tasks, and Sheets as toggleable services.",
+  "name": "@mindmechanics/openclaw-google-workspace-multi",
+  "version": "0.3.0",
+  "description": "Multi-account Google Workspace plugin for OpenClaw with account-aware Gmail, Calendar, Drive, Contacts, Tasks, and Sheets access plus compose-first Gmail workflows.",
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "license": "MIT",
-  "author": "TensorFold",
+  "author": "Mind Mechanics",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tensorfold/openclaw-google-workspace.git"
@@ -22,7 +22,8 @@
     "drive",
     "contacts",
     "tasks",
-    "sheets"
+    "sheets",
+    "multi-account"
   ],
   "openclaw": {
     "extensions": [
@@ -41,7 +42,8 @@
     "docs",
     "examples",
     "openclaw.plugin.json",
-    "README.md"
+    "README.md",
+    "FORK_PLAN.md"
   ],
   "peerDependencies": {
     "openclaw": "*"

@@ -1,19 +1,12 @@
 /**
- * Drive tool definitions.
- * 4 tools: list_files, read_file, search, create_file
+ * Drive tool definitions with account-aware access.
  */
 
 import type { ResolvedWorkspaceConfig } from "../../config/schema.js";
+import { getAccountConfig } from "../../config/schema.js";
 import { createAuthService } from "../../auth/google-auth.js";
 import { createDriveClient } from "./client.js";
-import {
-  textResult,
-  errorResult,
-  formatFileInfo,
-  formatFileList,
-  truncateBody,
-  type ToolResult,
-} from "../../shared/formatting.js";
+import { textResult, errorResult, type ToolResult } from "../../shared/formatting.js";
 import { ReadOnlyModeError } from "../../shared/errors.js";
 import { normalizeGoogleError } from "../../shared/google-error.js";
 
@@ -22,191 +15,143 @@ interface ToolDefinition {
   label: string;
   description: string;
   parameters: Record<string, unknown>;
-  execute: (
-    toolCallId: string,
-    params: Record<string, unknown>,
-  ) => Promise<ToolResult>;
+  execute: (_toolCallId: string, params: Record<string, unknown>) => Promise<ToolResult>;
 }
 
-async function getDriveClient(config: ResolvedWorkspaceConfig) {
-  const auth = createAuthService(config);
+async function getDriveClient(config: ResolvedWorkspaceConfig, accountId: string) {
+  const account = getAccountConfig(config, accountId);
+  const auth = createAuthService(account);
   const oauth = await auth.createAuthenticatedClient();
   return createDriveClient(oauth);
 }
 
-export function buildDriveTools(
-  config: ResolvedWorkspaceConfig,
-): ToolDefinition[] {
-  const driveConfig = config.services.drive;
+function formatFile(file: { id?: string; name?: string; mimeType?: string; modifiedTime?: string; webViewLink?: string }): string {
+  const lines = [`**${file.name ?? "(unnamed)"}**`];
+  if (file.mimeType) lines.push(`Type: ${file.mimeType}`);
+  if (file.modifiedTime) lines.push(`Modified: ${file.modifiedTime}`);
+  if (file.id) lines.push(`ID: ${file.id}`);
+  if (file.webViewLink) lines.push(`Link: ${file.webViewLink}`);
+  return lines.join("\n");
+}
 
+const accountField = {
+  account: { type: "string", description: "Configured Google account id." },
+};
+
+export function buildDriveTools(config: ResolvedWorkspaceConfig): ToolDefinition[] {
   return [
     {
       name: "google_drive_list_files",
       label: "List Drive Files",
-      description:
-        "List files in Google Drive, optionally filtered to a specific folder. Returns file name, type, modified date, and ID.",
+      description: "List files in Google Drive for a configured account.",
       parameters: {
         type: "object",
         additionalProperties: false,
+        required: ["account"],
         properties: {
-          folderId: {
-            type: "string",
-            description: "Folder ID to list files from. Lists root if omitted.",
-          },
-          query: {
-            type: "string",
-            description:
-              "Optional Drive API query filter (e.g., \"mimeType='application/pdf'\").",
-          },
-          maxResults: {
-            type: "integer",
-            minimum: 1,
-            maximum: 100,
-            default: 20,
-            description: "Maximum number of files to return.",
-          },
+          ...accountField,
+          folderId: { type: "string" },
+          query: { type: "string" },
+          maxResults: { type: "integer", minimum: 1, maximum: 100, default: 20 },
         },
       },
       execute: async (_id, params) => {
         try {
-          const client = await getDriveClient(config);
+          const account = getAccountConfig(config, params.account as string);
+          const client = await getDriveClient(config, params.account as string);
           const files = await client.listFiles({
             folderId: params.folderId as string | undefined,
             query: params.query as string | undefined,
-            maxResults: (params.maxResults as number) ?? driveConfig.maxSearchResults,
+            maxResults: (params.maxResults as number) ?? account.services.drive.maxSearchResults,
           });
-          return textResult(formatFileList(files));
+          if (files.length === 0) return textResult("No files found.");
+          return textResult(files.map((f, i) => `${i + 1}. ${formatFile(f)}`).join("\n\n"));
         } catch (error) {
           return errorResult(normalizeGoogleError(error, "Drive", "list files"));
         }
       },
     },
-
     {
       name: "google_drive_read_file",
       label: "Read Drive File",
-      description:
-        "Read the content of a Google Drive file. Google Docs are exported as plain text, Google Sheets as CSV. Binary files return metadata only.",
+      description: "Read file content or metadata from Google Drive on a configured account.",
       parameters: {
         type: "object",
         additionalProperties: false,
-        required: ["fileId"],
+        required: ["account", "fileId"],
         properties: {
-          fileId: {
-            type: "string",
-            description: "The Drive file ID to read.",
-          },
-          exportMimeType: {
-            type: "string",
-            description:
-              "Override export format for Google Workspace files (e.g., 'text/html', 'application/pdf').",
-          },
+          ...accountField,
+          fileId: { type: "string" },
+          exportMimeType: { type: "string" },
         },
       },
       execute: async (_id, params) => {
         try {
-          const client = await getDriveClient(config);
-          const fileId = params.fileId as string;
-
-          // Get metadata first
-          const fileMeta = await client.getFile(fileId);
-          const content = await client.readFileContent(
-            fileId,
-            params.exportMimeType as string | undefined,
-          );
-
-          const header = formatFileInfo(fileMeta);
-          return textResult(
-            `${header}\n\n---\n\n${truncateBody(content, 8000)}`,
-          );
+          const client = await getDriveClient(config, params.account as string);
+          const result = await client.readFileContent(params.fileId as string, params.exportMimeType as string | undefined);
+          return textResult(typeof result === "string" ? result : JSON.stringify(result, null, 2));
         } catch (error) {
           return errorResult(normalizeGoogleError(error, "Drive", "read file"));
         }
       },
     },
-
     {
       name: "google_drive_search",
       label: "Search Drive",
-      description:
-        "Search Google Drive files by name or content. Uses full-text search across all accessible files.",
+      description: "Search Google Drive on a configured account.",
       parameters: {
         type: "object",
         additionalProperties: false,
-        required: ["query"],
+        required: ["account", "query"],
         properties: {
-          query: {
-            type: "string",
-            description: "Search query (searches file names and content).",
-          },
-          maxResults: {
-            type: "integer",
-            minimum: 1,
-            maximum: 100,
-            default: 20,
-            description: "Maximum number of results.",
-          },
+          ...accountField,
+          query: { type: "string" },
+          maxResults: { type: "integer", minimum: 1, maximum: 100, default: 20 },
         },
       },
       execute: async (_id, params) => {
         try {
-          const client = await getDriveClient(config);
+          const account = getAccountConfig(config, params.account as string);
+          const client = await getDriveClient(config, params.account as string);
           const files = await client.searchFiles(
             params.query as string,
-            (params.maxResults as number) ?? driveConfig.maxSearchResults,
+            (params.maxResults as number) ?? account.services.drive.maxSearchResults,
           );
-          return textResult(formatFileList(files));
+          if (files.length === 0) return textResult("No files found.");
+          return textResult(files.map((f, i) => `${i + 1}. ${formatFile(f)}`).join("\n\n"));
         } catch (error) {
           return errorResult(normalizeGoogleError(error, "Drive", "search files"));
         }
       },
     },
-
     {
       name: "google_drive_create_file",
       label: "Create Drive File",
-      description:
-        "Create a new file in Google Drive. Blocked in read-only mode.",
+      description: "Create a text file in Google Drive for a configured account.",
       parameters: {
         type: "object",
         additionalProperties: false,
-        required: ["name", "content"],
+        required: ["account", "name", "content"],
         properties: {
-          name: {
-            type: "string",
-            description: "File name (including extension, e.g., 'report.txt').",
-          },
-          content: {
-            type: "string",
-            description: "File content (text).",
-          },
-          mimeType: {
-            type: "string",
-            description:
-              "MIME type (defaults to 'text/plain'). Use 'application/vnd.google-apps.document' to create a Google Doc.",
-          },
-          parentFolderId: {
-            type: "string",
-            description: "Parent folder ID. Creates in root if omitted.",
-          },
+          ...accountField,
+          name: { type: "string" },
+          content: { type: "string" },
+          mimeType: { type: "string" },
+          parentFolderId: { type: "string" },
         },
       },
       execute: async (_id, params) => {
-        if (driveConfig.readOnly) {
-          return errorResult(new ReadOnlyModeError("drive", "create file"));
-        }
-
+        const account = getAccountConfig(config, params.account as string);
+        if (account.services.drive.readOnly) return errorResult(new ReadOnlyModeError("drive", "create file"));
         try {
-          const client = await getDriveClient(config);
+          const client = await getDriveClient(config, params.account as string);
           const file = await client.createFile({
             name: params.name as string,
             content: params.content as string,
             mimeType: params.mimeType as string | undefined,
             parentFolderId: params.parentFolderId as string | undefined,
           });
-          return textResult(
-            `**File created successfully!**\n\n${formatFileInfo(file)}`,
-          );
+          return textResult(`**File created!**\n\n${formatFile(file)}`);
         } catch (error) {
           return errorResult(normalizeGoogleError(error, "Drive", "create file"));
         }

@@ -1,9 +1,9 @@
 /**
- * Gmail tool definitions.
- * 5 tools: search, read, list_unread, list_by_label, send
+ * Gmail tool definitions with account-aware compose-safe workflow.
  */
 
 import type { ResolvedWorkspaceConfig } from "../../config/schema.js";
+import { getAccountConfig } from "../../config/schema.js";
 import { createAuthService } from "../../auth/google-auth.js";
 import { createGmailClient } from "./client.js";
 import {
@@ -21,208 +21,153 @@ interface ToolDefinition {
   label: string;
   description: string;
   parameters: Record<string, unknown>;
-  execute: (
-    toolCallId: string,
-    params: Record<string, unknown>,
-  ) => Promise<ToolResult>;
+  execute: (_toolCallId: string, params: Record<string, unknown>) => Promise<ToolResult>;
 }
 
-async function getGmailClient(config: ResolvedWorkspaceConfig) {
-  const auth = createAuthService(config);
+async function getGmailClient(config: ResolvedWorkspaceConfig, accountId: string) {
+  const account = getAccountConfig(config, accountId);
+  const auth = createAuthService(account);
   const oauth = await auth.createAuthenticatedClient();
   return createGmailClient(oauth);
 }
 
-export function buildGmailTools(
-  config: ResolvedWorkspaceConfig,
-): ToolDefinition[] {
-  const gmailConfig = config.services.gmail;
+const accountField = {
+  account: {
+    type: "string",
+    description: "Configured Google account id.",
+  },
+};
 
+export function buildGmailTools(config: ResolvedWorkspaceConfig): ToolDefinition[] {
   return [
     {
       name: "google_gmail_search",
       label: "Search Gmail",
-      description:
-        "Search Gmail messages using Gmail search syntax (e.g., 'from:boss@company.com', 'subject:invoice', 'is:unread newer_than:2d').",
+      description: "Search Gmail messages on a specific configured account using Gmail search syntax.",
       parameters: {
         type: "object",
         additionalProperties: false,
-        required: ["query"],
+        required: ["account", "query"],
         properties: {
-          query: {
-            type: "string",
-            description: "Gmail search query using Gmail search syntax.",
-          },
-          maxResults: {
-            type: "integer",
-            minimum: 1,
-            maximum: 100,
-            default: 20,
-            description: "Maximum number of results to return.",
-          },
+          ...accountField,
+          query: { type: "string", description: "Gmail search query." },
+          maxResults: { type: "integer", minimum: 1, maximum: 100, default: 20 },
         },
       },
       execute: async (_id, params) => {
         try {
-          const client = await getGmailClient(config);
-          const query = params.query as string;
-          const maxResults =
-            (params.maxResults as number) ?? gmailConfig.maxSearchResults;
-          const messages = await client.searchMessages(query, maxResults);
+          const accountId = params.account as string;
+          const account = getAccountConfig(config, accountId);
+          const client = await getGmailClient(config, accountId);
+          const messages = await client.searchMessages(
+            params.query as string,
+            (params.maxResults as number) ?? account.services.gmail.maxSearchResults,
+          );
           return textResult(formatEmailList(messages));
         } catch (error) {
           return errorResult(normalizeGoogleError(error, "Gmail", "search messages"));
         }
       },
     },
-
     {
       name: "google_gmail_read",
       label: "Read Gmail Message",
-      description:
-        "Read a specific Gmail message by its ID. Returns full message content including body text.",
+      description: "Read a Gmail message on a specific configured account.",
       parameters: {
         type: "object",
         additionalProperties: false,
-        required: ["messageId"],
+        required: ["account", "messageId"],
         properties: {
-          messageId: {
-            type: "string",
-            description: "The Gmail message ID to read.",
-          },
+          ...accountField,
+          messageId: { type: "string", description: "The Gmail message ID to read." },
         },
       },
       execute: async (_id, params) => {
         try {
-          const client = await getGmailClient(config);
-          const messageId = params.messageId as string;
-          const message = await client.getMessage(messageId);
+          const client = await getGmailClient(config, params.account as string);
+          const message = await client.getMessage(params.messageId as string);
           return textResult(formatEmailSummary(message));
         } catch (error) {
           return errorResult(normalizeGoogleError(error, "Gmail", "read message"));
         }
       },
     },
-
     {
       name: "google_gmail_list_unread",
       label: "List Unread Gmail",
-      description:
-        "List unread messages in the Gmail inbox. Returns subject, sender, date, and snippet for each message.",
+      description: "List unread Gmail messages on a specific configured account.",
       parameters: {
         type: "object",
         additionalProperties: false,
+        required: ["account"],
         properties: {
-          maxResults: {
-            type: "integer",
-            minimum: 1,
-            maximum: 100,
-            default: 20,
-            description: "Maximum number of unread messages to return.",
-          },
+          ...accountField,
+          maxResults: { type: "integer", minimum: 1, maximum: 100, default: 20 },
         },
       },
       execute: async (_id, params) => {
         try {
-          const client = await getGmailClient(config);
-          const maxResults =
-            (params.maxResults as number) ?? gmailConfig.maxSearchResults;
-          const messages = await client.listUnread(maxResults);
+          const accountId = params.account as string;
+          const account = getAccountConfig(config, accountId);
+          const client = await getGmailClient(config, accountId);
+          const messages = await client.listUnread((params.maxResults as number) ?? account.services.gmail.maxSearchResults);
           return textResult(formatEmailList(messages));
         } catch (error) {
           return errorResult(normalizeGoogleError(error, "Gmail", "list unread messages"));
         }
       },
     },
-
     {
-      name: "google_gmail_list_by_label",
-      label: "List Gmail by Label",
-      description:
-        "List Gmail messages by label name (e.g., 'INBOX', 'SENT', 'STARRED', or custom labels).",
+      name: "google_gmail_compose",
+      label: "Compose Gmail Draft",
+      description: "Prepare a review-first outgoing email for a configured account. Creates a Gmail draft only when confirmed and mode allows compose/send.",
       parameters: {
         type: "object",
         additionalProperties: false,
-        required: ["label"],
+        required: ["account", "to", "subject", "body"],
         properties: {
-          label: {
-            type: "string",
-            description:
-              "Label name to filter by (e.g., 'INBOX', 'SENT', 'STARRED', 'IMPORTANT', or a custom label).",
-          },
-          maxResults: {
-            type: "integer",
-            minimum: 1,
-            maximum: 100,
-            default: 20,
-            description: "Maximum number of messages to return.",
-          },
+          ...accountField,
+          to: { type: "string", description: "Recipient email address." },
+          subject: { type: "string", description: "Email subject line." },
+          body: { type: "string", description: "Email body text." },
+          cc: { type: "string", description: "CC recipients (comma-separated)." },
+          bcc: { type: "string", description: "BCC recipients (comma-separated)." },
+          confirmed: { type: "boolean", default: false, description: "Set true after reviewing the composed email." },
         },
       },
       execute: async (_id, params) => {
-        try {
-          const client = await getGmailClient(config);
-          const label = params.label as string;
-          const maxResults =
-            (params.maxResults as number) ?? gmailConfig.maxSearchResults;
-          const messages = await client.listByLabel(label, maxResults);
-          return textResult(formatEmailList(messages));
-        } catch (error) {
-          return errorResult(normalizeGoogleError(error, "Gmail", "list messages by label"));
+        const account = getAccountConfig(config, params.account as string);
+        const mode = account.services.gmail.mode;
+        if (mode === "read") {
+          return errorResult(new ReadOnlyModeError("gmail", "compose draft"));
         }
-      },
-    },
 
-    {
-      name: "google_gmail_send",
-      label: "Send Gmail",
-      description:
-        "Compose and send an email via Gmail. Blocked in read-only mode.",
-      parameters: {
-        type: "object",
-        additionalProperties: false,
-        required: ["to", "subject", "body"],
-        properties: {
-          to: {
-            type: "string",
-            description: "Recipient email address.",
-          },
-          subject: {
-            type: "string",
-            description: "Email subject line.",
-          },
-          body: {
-            type: "string",
-            description: "Email body text (plain text).",
-          },
-          cc: {
-            type: "string",
-            description: "CC recipients (comma-separated email addresses).",
-          },
-          bcc: {
-            type: "string",
-            description: "BCC recipients (comma-separated email addresses).",
-          },
-        },
-      },
-      execute: async (_id, params) => {
-        if (gmailConfig.readOnly) {
-          return errorResult(new ReadOnlyModeError("gmail", "send email"));
+        const preview = [
+          `**Ready to compose email from ${account.id}:**`,
+          `To: ${params.to as string}`,
+          `Subject: ${params.subject as string}`,
+          params.cc ? `Cc: ${params.cc as string}` : undefined,
+          params.bcc ? `Bcc: ${params.bcc as string}` : undefined,
+          "",
+          params.body as string,
+        ].filter(Boolean).join("\n");
+
+        if (!(params.confirmed as boolean | undefined)) {
+          return textResult(`${preview}\n\nReview this draft. Re-run with confirmed: true to create it in Gmail.`);
         }
+
         try {
-          const client = await getGmailClient(config);
-          const result = await client.sendEmail({
+          const client = await getGmailClient(config, params.account as string);
+          const result = await client.createDraft({
             to: params.to as string,
             subject: params.subject as string,
             body: params.body as string,
             cc: params.cc as string | undefined,
             bcc: params.bcc as string | undefined,
           });
-          return textResult(
-            `Email sent successfully.\nMessage ID: ${result.id}\nThread ID: ${result.threadId}`,
-          );
+          return textResult(`${preview}\n\nDraft created successfully.\nDraft ID: ${result.id}\nMessage ID: ${result.messageId}`);
         } catch (error) {
-          return errorResult(normalizeGoogleError(error, "Gmail", "send email"));
+          return errorResult(normalizeGoogleError(error, "Gmail", "create draft"));
         }
       },
     },
