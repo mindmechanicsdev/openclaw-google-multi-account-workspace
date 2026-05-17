@@ -1,0 +1,120 @@
+{
+  "plugins": {
+    "allow": ["openclaw-google-workspace-multi"],
+    "entries": {
+      "openclaw-google-workspace-multi": {
+        "enabled": true,
+        "config": {
+          "defaultAccount": "personal",
+          "accounts": {
+            "mindmechanics": {
+              "credentialsPath": "./secrets/google-oauth-mindmechanics.json",
+              "tokenPath": "./secrets/google-tokens-mindmechanics.json",
+              "services": {
+                "gmail": {
+                  "enabled": true,
+                  "mode": "compose",
+                  "maxSearchResults": 20
+                },
+                "calendar": {
+                  "enabled": true,
+                  "readOnly": false,
+                  "defaultCalendarId": "primary",
+                  "defaultTimeZone": "America/New_York",
+                  "upcomingWindowDays": 14
+                },
+                "drive": {
+                  "enabled": false,
+                  "readOnly": true,
+                  "maxSearchResults": 20
+                },
+                "contacts": {
+                  "enabled": false,
+                  "maxSearchResults": 10
+                },
+                "tasks": {
+                  "enabled": false
+                },
+                "sheets": {
+                  "enabled": false,
+                  "readOnly": true
+                }
+              }
+            },
+            "pteverywhere": {
+              "credentialsPath": "./secrets/google-oauth-pteverywhere.json",
+              "tokenPath": "./secrets/google-tokens-pteverywhere.json",
+              "services": {
+                "gmail": {
+                  "enabled": true,
+                  "mode": "compose",
+                  "maxSearchResults": 20
+                },
+                "calendar": {
+                  "enabled": true,
+                  "readOnly": false,
+                  "defaultCalendarId": "primary",
+                  "defaultTimeZone": "America/New_York",
+                  "upcomingWindowDays": 14
+                },
+                "drive": {
+                  "enabled": false,
+                  "readOnly": true,
+                  "maxSearchResults": 20
+                },
+                "contacts": {
+                  "enabled": false,
+                  "maxSearchResults": 10
+                },
+                "tasks": {
+                  "enabled": false
+                },
+                "sheets": {
+                  "enabled": false,
+                  "readOnly": true
+                }
+              }
+            },
+            "personal": {
+              "credentialsPath": "./secrets/google-oauth-personal.json",
+              "tokenPath": "./secrets/google-tokens-personal.json",
+              "services": {
+                "gmail": {
+                  "enabled": true,
+                  "mode": "compose",
+                  "maxSearchResults": 25
+                },
+                "calendar": {
+                  "enabled": true,
+                  "readOnly": false,
+                  "defaultCalendarId": "primary",
+                  "defaultTimeZone": "America/New_York",
+                  "upcomingWindowDays": 21
+                },
+                "drive": {
+                  "enabled": false,
+                  "readOnly": true,
+                  "maxSearchResults": 20
+                },
+                "contacts": {
+                  "enabled": false,
+                  "maxSearchResults": 10
+                },
+                "tasks": {
+                  "enabled": true
+                },
+                "sheets": {
+                  "enabled": false,
+                  "readOnly": true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "tools": {
+    "allow": ["openclaw-google-workspace-multi"]
+  }
+}
