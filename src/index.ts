@@ -6,6 +6,7 @@
  */
 
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
+import { Type } from "@sinclair/typebox";
 
 import { resolvePluginConfig } from "./config/schema.js";
 import { buildAuthTools } from "./auth/tools.js";
@@ -17,14 +18,34 @@ import { buildTasksTools } from "./services/tasks/tools.js";
 import { buildSheetsTools } from "./services/sheets/tools.js";
 
 export default definePluginEntry({
-  id: "openclaw-google-workspace",
-  name: "OpenClaw Google Workspace",
+  id: "openclaw-google-workspace-multi",
+  name: "OpenClaw Google Workspace Multi",
   description:
     "All-in-one Google Workspace integration with shared OAuth. Gmail, Calendar, Drive, Contacts, Tasks, Sheets.",
   register(api) {
     if (!api.registerTool) return;
 
-    const config = resolvePluginConfig(api);
+  api.registerTool({
+    name: "google_workspace_ping",
+    label: "Google Workspace Ping",
+    description: "Sanity check tool registration.",
+    parameters: Type.Object({}, { additionalProperties: false }),
+    async execute() {
+      return {
+        content: [
+          {
+            type: "text",
+            text: "pong",
+          },
+        ],
+        details: {
+          ok: true,
+        },
+      };
+    },
+  });
+
+  const config = resolvePluginConfig(api);
 
     // Auth tools — always registered, never optional
     for (const tool of buildAuthTools(config)) {

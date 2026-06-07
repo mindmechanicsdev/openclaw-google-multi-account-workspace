@@ -1,6 +1,6 @@
 {
   "name": "@mindmechanics/openclaw-google-workspace-multi",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Multi-account Google Workspace plugin for OpenClaw with account-aware Gmail, Calendar, Drive, Contacts, Tasks, and Sheets access plus compose-first Gmail workflows.",
   "type": "module",
   "engines": {
@@ -27,7 +27,7 @@
   ],
   "openclaw": {
     "extensions": [
-      "./src/index.ts"
+      "./dist/index.js"
     ],
     "compat": {
       "pluginApi": ">=2026.1.0"
@@ -37,6 +37,7 @@
     }
   },
   "files": [
+    "dist",
     "src",
     "skills",
     "docs",
@@ -56,6 +57,9 @@
     "typescript": "^5.7.0"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist",
+    "build": "npm run clean && tsc",
+    "prepare": "npm run build"
   }
 }
