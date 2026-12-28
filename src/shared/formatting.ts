@@ -66,7 +66,31 @@ export function formatEmailList(
     .join("\n\n");
 }
 
-export function formatEventDetails(event: {
+interface EventMetadata {
+  availability?: string;
+  eventType?: string;
+  creatorEmail?: string;
+  organizerEmail?: string;
+  myResponse?: string;
+  recurringEventId?: string;
+  createdByPlugin?: boolean;
+  networkingHold?: boolean;
+}
+
+function eventMetadataLines(event: EventMetadata): string[] {
+  const lines: string[] = [];
+  if (event.availability) lines.push(`Availability: ${event.availability}`);
+  if (event.myResponse) lines.push(`My RSVP: ${event.myResponse}`);
+  if (event.eventType && event.eventType !== "default") lines.push(`Type: ${event.eventType}`);
+  if (event.organizerEmail) lines.push(`Organizer: ${event.organizerEmail}`);
+  if (event.creatorEmail) lines.push(`Creator: ${event.creatorEmail}`);
+  if (event.createdByPlugin) lines.push("Created by this plugin: yes");
+  if (event.networkingHold) lines.push("Networking hold: yes (added by the events scan)");
+  if (event.recurringEventId) lines.push("Recurring: yes (this ID is one occurrence)");
+  return lines;
+}
+
+export function formatEventDetails(event: EventMetadata & {
   id?: string;
   summary?: string;
   start?: string;
@@ -83,6 +107,7 @@ export function formatEventDetails(event: {
   if (event.end) lines.push(`End: ${event.end}`);
   if (event.location) lines.push(`Location: ${event.location}`);
   if (event.status) lines.push(`Status: ${event.status}`);
+  lines.push(...eventMetadataLines(event));
   if (event.description) {
     lines.push(`Description: ${truncateBody(event.description, 500)}`);
   }
@@ -97,7 +122,7 @@ export function formatEventDetails(event: {
 }
 
 export function formatEventList(
-  events: Array<{
+  events: Array<EventMetadata & {
     id?: string;
     summary?: string;
     start?: string;
@@ -113,6 +138,7 @@ export function formatEventList(
       if (e.start) parts.push(`   Start: ${e.start}`);
       if (e.end) parts.push(`   End: ${e.end}`);
       if (e.location) parts.push(`   Location: ${e.location}`);
+      parts.push(...eventMetadataLines(e).map((line) => `   ${line}`));
       if (e.id) parts.push(`   ID: ${e.id}`);
       return parts.join("\n");
     })

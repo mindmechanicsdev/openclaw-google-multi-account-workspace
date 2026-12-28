@@ -41,9 +41,9 @@ If any tool returns an authentication error, use the auth tools to re-authorize.
 
 - `google_calendar_list_events` — list upcoming events in a time window
 - `google_calendar_create_event` — create a new event (requires confirmation)
-- `google_calendar_update_event` — update an existing event (requires confirmation)
-- `google_calendar_delete_event` — delete an event (requires confirmation)
-- `google_calendar_find_next_meeting` — answer "what is my next meeting?"
+- `google_calendar_get_event` — read one event with busy/free, RSVP, organizer and creator
+- `google_calendar_update_event` — change agent-created blocks, or mark any other event busy (requires confirmation)
+- `google_calendar_delete_event` — delete agent-created blocks only (requires confirmation)
 
 ## Tool Map — Drive
 

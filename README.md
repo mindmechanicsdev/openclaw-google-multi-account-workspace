@@ -139,9 +139,9 @@ All config properties can be overridden via environment variables:
 |------|-------------|
 | `google_calendar_list_events` | List upcoming events |
 | `google_calendar_create_event` | Create event (requires confirmation) |
-| `google_calendar_update_event` | Update event (requires confirmation) |
-| `google_calendar_delete_event` | Delete event (requires confirmation) |
-| `google_calendar_find_next_meeting` | Find next meeting today |
+| `google_calendar_get_event` | Read one event with busy/free, RSVP and organizer |
+| `google_calendar_update_event` | Change agent-created blocks, or mark any other event busy (requires confirmation) |
+| `google_calendar_delete_event` | Delete agent-created blocks only (requires confirmation) |
 
 ### Drive (4 tools)
 

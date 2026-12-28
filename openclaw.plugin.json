@@ -2,8 +2,10 @@
   "id": "openclaw-google-workspace-multi",
   "name": "OpenClaw Google Workspace Multi",
   "description": "Multi-account Google Workspace integration with account-aware OAuth. Gmail, Calendar, Drive, Contacts, Tasks, and Sheets.",
-  "version": "0.3.0",
-  "skills": ["./skills"],
+  "version": "0.5.0",
+  "skills": [
+    "./skills"
+  ],
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -38,52 +40,111 @@
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
-                    "enabled": { "type": "boolean", "default": true },
-                    "mode": { "type": "string", "enum": ["read", "compose", "send"], "default": "compose" },
-                    "maxSearchResults": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+                    "enabled": {
+                      "type": "boolean",
+                      "default": true
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "read",
+                        "compose",
+                        "send"
+                      ],
+                      "default": "compose"
+                    },
+                    "maxSearchResults": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100,
+                      "default": 20
+                    }
                   }
                 },
                 "calendar": {
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
-                    "enabled": { "type": "boolean", "default": true },
-                    "readOnly": { "type": "boolean", "default": false },
-                    "defaultCalendarId": { "type": "string", "default": "primary" },
-                    "defaultTimeZone": { "type": "string" },
-                    "upcomingWindowDays": { "type": "integer", "minimum": 1, "default": 7 }
+                    "enabled": {
+                      "type": "boolean",
+                      "default": true
+                    },
+                    "readOnly": {
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "defaultCalendarId": {
+                      "type": "string",
+                      "default": "primary"
+                    },
+                    "defaultTimeZone": {
+                      "type": "string"
+                    },
+                    "upcomingWindowDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "default": 7
+                    }
                   }
                 },
                 "drive": {
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
-                    "enabled": { "type": "boolean", "default": false },
-                    "readOnly": { "type": "boolean", "default": true },
-                    "maxSearchResults": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+                    "enabled": {
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "readOnly": {
+                      "type": "boolean",
+                      "default": true
+                    },
+                    "maxSearchResults": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100,
+                      "default": 20
+                    }
                   }
                 },
                 "contacts": {
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
-                    "enabled": { "type": "boolean", "default": false },
-                    "maxSearchResults": { "type": "integer", "minimum": 1, "maximum": 50, "default": 10 }
+                    "enabled": {
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "maxSearchResults": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 50,
+                      "default": 10
+                    }
                   }
                 },
                 "tasks": {
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
-                    "enabled": { "type": "boolean", "default": false }
+                    "enabled": {
+                      "type": "boolean",
+                      "default": false
+                    }
                   }
                 },
                 "sheets": {
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
-                    "enabled": { "type": "boolean", "default": false },
-                    "readOnly": { "type": "boolean", "default": true }
+                    "enabled": {
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "readOnly": {
+                      "type": "boolean",
+                      "default": true
+                    }
                   }
                 }
               }
@@ -92,5 +153,33 @@
         }
       }
     }
+  },
+  "contracts": {
+    "tools": [
+      "google_calendar_create_event",
+      "google_calendar_delete_event",
+      "google_calendar_get_event",
+      "google_calendar_list_events",
+      "google_calendar_update_event",
+      "google_contacts_get",
+      "google_contacts_search",
+      "google_drive_create_file",
+      "google_drive_list_files",
+      "google_drive_read_file",
+      "google_drive_search",
+      "google_gmail_compose",
+      "google_gmail_list_unread",
+      "google_gmail_read",
+      "google_gmail_search",
+      "google_sheets_read",
+      "google_sheets_write",
+      "google_tasks_complete",
+      "google_tasks_create",
+      "google_tasks_list",
+      "google_workspace_auth_status",
+      "google_workspace_begin_auth",
+      "google_workspace_complete_auth",
+      "google_workspace_ping"
+    ]
   }
 }
